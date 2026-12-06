@@ -43,6 +43,19 @@ def _fetch_single(ticker: str, price_data) -> dict | None:
     avg_volume = hist["Volume"].mean() if not hist.empty else None
     recent_volume = hist["Volume"].iloc[-5:].mean() if len(hist) >= 5 else avg_volume
 
+    # Trailing 90-trading-day ADV (shares and dollars) — needs ~6 months of
+    # history, more than the 3mo window above, so fetch it separately.
+    adv_90d_shares = None
+    adv_90d_usd = None
+    try:
+        hist_6mo = info.history(period="6mo")
+        if not hist_6mo.empty:
+            tail = hist_6mo.tail(90)
+            adv_90d_shares = float(tail["Volume"].mean())
+            adv_90d_usd = float((tail["Close"] * tail["Volume"]).mean())
+    except Exception:
+        pass
+
     try:
         info_dict = info.info
     except Exception:
@@ -62,6 +75,8 @@ def _fetch_single(ticker: str, price_data) -> dict | None:
         "debt_to_equity": info_dict.get("debtToEquity"),
         "avg_volume": round(float(avg_volume)) if avg_volume else None,
         "recent_volume": round(float(recent_volume)) if recent_volume else None,
+        "adv_90d_shares": round(adv_90d_shares) if adv_90d_shares else None,
+        "adv_90d_usd": round(adv_90d_usd) if adv_90d_usd else None,
         "sma_50": round(float(sma_50), 2) if sma_50 else None,
         "sector": info_dict.get("sector", "Unknown"),
         "industry": info_dict.get("industry", "Unknown"),
