@@ -38,7 +38,7 @@ Three dimensions. See **SCREENING.md** for the complete scoring rubric with evid
 - **Innovation** (/10): Scored via 5-item evidence checklist (track record, AI deployment, market share, pipeline, R&D intensity)
 - **Inspiration** (/10): Mission quality floor (0-4) + evidence adds (community impact, retention, insider buying)
 - **Infrastructure** (/10): Calculated mechanically from financial metrics (D/E, ROE, revenue growth, Forward P/E, profit margin, plus dividend or PEG metrics by sleeve)
-  - **HARD RULE — Liquidity Floor**: If trailing 30-trading-day average daily dollar volume (ADV) < ADV floor, Infrastructure score = **0**. ADV floor = (Dividend portfolio AUM × max single-stock weight) ÷ VWAP participation cap; **current floor $210M** (~$315M × 10% ÷ 15%, as of Dec 6, 2026). See SCREENING.md.
+  - **HARD RULE — Liquidity Floor**: If trailing 30-trading-day average daily dollar volume (ADV) < **$100M**, Infrastructure score = **0**. Floor derivation: (Dividend AUM ~$315M × typical 4% position weight) ÷ 15% VWAP participation cap = $84M implied minimum, set at a hard $100M for safety (as of Dec 6, 2026). See SCREENING.md.
 
 ### AI Resilience (25%)
 - **AI Resilience** (/10): AI Risk Protection (0-9) + AI Opportunity tiebreaker (0-1)
