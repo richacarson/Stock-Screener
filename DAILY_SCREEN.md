@@ -55,7 +55,7 @@ You are generating IOWN Return on Intention stock analysis reports. Generate a `
    - `"{Company}" earnings revenue growth 2026` (financials, quarterly results, guidance, margins, FCF)
    - `"{Company}" CEO culture AI innovation Glassdoor AI disruption risk` (culture, AI adoption, AI threat/enabler assessment)
    - `"{Company}" ESG controversy environmental social` (ESG — NOT inspire score, that comes from CSV)
-3. Look up the Inspire Impact Score from the pre-loaded inspire CSV data (do NOT web search for this)
+3. Look up the Inspire Impact Score from the pre-loaded inspire CSV data, then check the official site: open `https://inspireinsight.com/{TICKER}/US` and record `inspire_score_site` + `inspire_site_checked_date`. The site value headlines `inspire_impact_score` when obtained (note any discrepancy in `inspire_note`); if the site can't be read, headline the CSV value with `inspire_csv_only: true`. Generic web-search results for Inspire scores are off-limits — CSV and inspireinsight.com are the only sources.
 4. Score all three dimensions (Excellence, AI Resilience, Infinite Game) per the framework
 5. Write `reports/{TICKER}.json` — match the exact JSON structure of existing reports in `reports/`. Read any existing report (e.g., `reports/AAPL.json`) for the schema.
 
@@ -66,8 +66,12 @@ You are generating IOWN Return on Intention stock analysis reports. Generate a `
 - Labels: STRONG/SAFE/LOW RISK = 7+, DEVELOPING/MODERATE/NEUTRAL = 4-6, WEAK/AT RISK/HIGH RISK = 1-3
 - Overall score (0-100): `avg(innovation, inspiration, infrastructure) / 10 * 50 + ai_resilience / 10 * 25 + infinite_game_overall / 10 * 25`
 - Faith Alignment: displayed on report but carries **0% weight** in overall score
-- Recommendation: BUY 80+, HOLD 60-79, WATCH 40-59, SELL <40
-- Sleeve: Current IOWN holdings forced from `data/portfolios.json`; others: Dividend (5+ yr history, yield >2%), Growth (everything else including revenue growth >15%)
+- Recommendation (fit labels): Great Fit 80+, Good Fit 60-79, Potential Fit 40-59, Not a Fit <40 — subject to the expected-return gate (next bullet)
+- **Expected-return gate**: copy the fetcher's expected-return fields into a top-level `expected_return` object on every report. 80+ is Great Fit only when `buy_gate_pass` is true (analyst target exists AND expected_return_pct ≥ 15%); otherwise cap at Good Fit and set `recommendation_note` (null when the gate did not bind). See SCREENING.md.
+- Sleeve: Current IOWN holdings forced from `data/portfolios.json`; others: Dividend (pays a dividend with a dividend-growth record — 5+ consecutive years of payments, positive 5yr dividend CAGR; no minimum yield), Growth (everything else including revenue growth >15%)
+- **Dividend block**: payers carry `metrics.dividend` = fetcher `dividend_detail` (incl. fcf_coverage, dividend_growth_10yr_cagr); non-payers `dividend: null`
+- **Erosion metrics**: copy fetcher `erosion` into `metrics.erosion` and include its 3 trend inputs in the Infrastructure calculation (SCREENING.md 1C)
+- **Inspire flag**: `faith_alignment.inspire_below_buy_floor` = true when the Inspire score is below −49
 - **LIQUIDITY FLOOR**: If trailing 90-trading-day average daily dollar volume (ADV) < **$100M**, Infrastructure score = 0. Floor derivation: (Dividend AUM ~$315M × typical 4% position weight) ÷ 15% VWAP participation cap = $84M implied minimum, set at a hard $100M for safety (as of Dec 6, 2026). See SCREENING.md. Every report also records `adv_90d_shares` and `adv_90d_usd` in its Infrastructure metrics.
 - **Infrastructure is calculated mechanically** from financial metrics — see SCREENING.md for the full algorithm
 - Faith alignment labels: ALIGNED (>25), MIXED (-25 to 25), MISALIGNED (<-25)
