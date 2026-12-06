@@ -14,7 +14,7 @@ This document defines exactly how Claude Code scores stocks in the IOWN Return o
 
 Faith Alignment (Inspire Insight) is **displayed on the report but carries 0% weight** in the overall score.
 
-Social Arbitrage, Moat Strength, and Erosion Protection are **removed entirely** — they are not scored, not displayed, and not referenced.
+Social Arbitrage and Moat Strength are **removed entirely** — they are not scored, not displayed, and not referenced. Erosion Protection is removed as a standalone dimension; its substance returns as mechanical trend inputs inside Infrastructure (see 1C).
 
 ---
 
@@ -38,10 +38,50 @@ Round to nearest integer. Range: 0–100.
 
 | Score | Recommendation |
 |-------|---------------|
-| 80+ | BUY |
-| 60–79 | HOLD |
-| 40–59 | WATCH |
-| <40 | SELL |
+| 80+ | **Great Fit** — **only if the expected-return gate passes** (see below); otherwise Good Fit |
+| 60–79 | **Good Fit** |
+| 40–59 | **Potential Fit** |
+| <40 | **Not a Fit** |
+
+### Expected-Return Gate (Great Fit gate)
+
+The overall score measures quality. It does not measure price. A
+**Great Fit** is IOWN's statement that the stock can reasonably be
+expected to **double in ~5 years (~15%/yr)** — so no stock earns a
+Great Fit on quality alone.
+
+Every report carries an `expected_return` object, computed at screening
+time from the fetcher's analyst-target output:
+
+```
+target_upside_pct   = (analyst_target_mean / current_price − 1) × 100
+dividend_yield_pct  = trailing-12-month dividends per share / current price × 100
+                      (the current cash rate carried forward — the forward-yield input)
+expected_return_pct = target_upside_pct + dividend_yield_pct
+```
+
+Analyst targets are ~12-month estimates, so the sum is treated as the
+annualized expected return. Fields: `current_price`,
+`analyst_target_mean`, `analyst_count`, `target_upside_pct`,
+`dividend_yield_pct`, `expected_return_pct`, `buy_gate_pass`,
+`gate_status` (`PASS` / `FAIL` / `UNVERIFIABLE`).
+
+**Gate rule:**
+
+- `buy_gate_pass` is true only when a mean analyst target exists AND
+  `expected_return_pct` ≥ **15.0**.
+- Overall ≥ 80 AND gate passes → **Great Fit**.
+- Overall ≥ 80 AND gate fails (`expected_return_pct` < 15) → capped at
+  **Good Fit**. Set `recommendation_note` to record the gate as the
+  reason, e.g. `"Great Fit blocked by the expected-return gate:
+  expected return +6.2% is below the 15% bar despite an overall score
+  of 84 — capped at Good Fit."`
+- Overall ≥ 80 AND no analyst target exists → the gate is
+  **UNVERIFIABLE** and cannot pass → capped at **Good Fit**, with
+  `recommendation_note` flagging it as gate-unverifiable (never
+  silently pass a stock through the gate on missing data).
+- The gate never changes a Good Fit, Potential Fit, or Not a Fit.
+  `recommendation_note` is `null` whenever the gate did not bind.
 
 ---
 
@@ -50,7 +90,7 @@ Round to nearest integer. Range: 0–100.
 **For current IOWN holdings** (tickers listed in `data/portfolios.json`): Force the sleeve from portfolios.json. If a ticker is in the `dividend` array, sleeve = "Dividend". If in the `growth` array, sleeve = "Growth". Do not override based on stock characteristics.
 
 **For all other stocks** (prospects / screen universe): Auto-classify:
-- **Dividend**: Established dividend payer with 5+ year payment history AND yield > 2%
+- **Dividend**: Pays a dividend AND has a dividend-growth record — at least 5 consecutive years of payments with a positive 5-year dividend CAGR (a documented history of raises). **There is no minimum current yield**: IOWN buys dividend *growth*, not current yield (e.g., AVGO yields ~1% and is a Dividend name on its growth record).
 - **Growth**: Revenue growth > 15% YoY
 - **Growth**: Everything else (default)
 
@@ -146,6 +186,19 @@ All stocks are scored on these **core metrics**:
 | Forward P/E | ≤ 20 | Lower is better | ≥ 60 |
 | Profit Margin (%) | ≥ 20% | Higher is better | ≤ 0% (negative) |
 
+All stocks are also scored on these **erosion metrics** — the mechanical
+form of IOWN's "Avoid Erosion" principle. They are trend measures, not
+levels: they catch balance sheets and cash flows quietly deteriorating
+under a still-acceptable snapshot. All three come from the fetcher's
+`erosion` output (annual financial statements via yfinance) and are
+recorded in the report's Infrastructure `metrics.erosion`:
+
+| Metric | Definition | Target (ideal) | Direction | Floor (score = 0) |
+|--------|------------|----------------|-----------|-------------------|
+| Share-Count Dilution Trend (%/yr) | Annualized change in diluted average shares over the available annual statements (`share_count_change_pct_annual`) | ≤ 0% (flat or buybacks) | Lower is better | ≥ +3%/yr |
+| Net-Debt Trend (% of revenue) | Change in net debt (total debt − cash) from ~3 fiscal years ago to latest, ÷ latest revenue × 100 (`net_debt_trend_pct_revenue`) | ≤ 0% (deleveraging) | Lower is better | ≥ +50% |
+| FCF Margin Trend (pp) | Latest FCF margin (FCF ÷ revenue) minus the margin ~3 fiscal years ago, in percentage points (`fcf_margin_trend_pp`) | ≥ +5pp | Higher is better | ≤ −10pp |
+
 Dividend-paying stocks are also scored on these **dividend metrics**:
 
 | Metric | Target (ideal) | Direction | Floor (score = 0) |
@@ -166,21 +219,21 @@ Growth stocks add this metric instead:
 **For dividend stocks:**
 - **Consecutive Years Paid**: 2× weight
 - **5yr Dividend Growth CAGR**: 2× weight
-- All other metrics: 1× weight
-- Total weights: 6 core metrics (1× each = 6) + 4 dividend metrics (2× + 1× + 1× + 2× = 6) = **12 total weight units**
+- All other metrics (including the 3 erosion metrics): 1× weight
+- Total weights: 6 core metrics (1× each = 6) + 3 erosion metrics (1× each = 3) + 4 dividend metrics (2× + 1× + 1× + 2× = 6) = **15 total weight units**
 
 **For growth/prospect stocks:**
 - **Forward PEG**: 2× weight
 - **Return on Equity**: 2× weight
 - **Revenue Growth 5yr CAGR**: 2× weight
-- All other metrics: 1× weight
-- Total weights: 6 core metrics (1× + 2× + 1× + 2× + 1× + 1× = 8) + 1 growth metric (2×) = **10 total weight units**
+- All other metrics (including the 3 erosion metrics): 1× weight
+- Total weights: 6 core metrics (1× + 2× + 1× + 2× + 1× + 1× = 8) + 3 erosion metrics (1× each = 3) + 1 growth metric (2×) = **13 total weight units**
 
 #### Scoring Algorithm
 
 For each metric, calculate a **metric score from 0.0 to 1.0** based on linear interpolation between the floor (0.0) and target (1.0):
 
-**"Lower is better" metrics** (D/E, Forward P/E, Payout Ratio, FWD PEG):
+**"Lower is better" metrics** (D/E, Forward P/E, Payout Ratio, FWD PEG, Dilution Trend, Net-Debt Trend):
 ```
 metric_score = max(0, min(1, (floor - actual) / (floor - target)))
 ```
@@ -188,7 +241,7 @@ metric_score = max(0, min(1, (floor - actual) / (floor - target)))
 - At or above floor → 0.0
 - Between → linear interpolation
 
-**"Higher is better" metrics** (ROE, Revenue Growth, Profit Margin, Dividend Growth, Consecutive Years):
+**"Higher is better" metrics** (ROE, Revenue Growth, Profit Margin, Dividend Growth, Consecutive Years, FCF Margin Trend):
 ```
 metric_score = max(0, min(1, (actual - floor) / (target - floor)))
 ```
@@ -216,7 +269,7 @@ infrastructure_score = round(weighted_sum / max_weighted_sum * 10)
 
 **Dividend 10 — QCOM**: D/E under 70%, ROE over 15%, double-digit 5yr revenue CAGR, double-digit YoY revenue growth, Forward P/E under 20, payout ratio under 40%, 10+ consecutive years paid, 10+ consecutive years of growth, 5yr dividend growth CAGR more than double inflation.
 
-**Growth 10 — HRMY**: D/E under 70%, ROE over 15%, profit margin ~60%, double-digit 5yr revenue growth CAGR, double-digit YoY revenue growth, Forward PEG under 1, Forward P/E under 20.
+**Growth 10 — CRDO**: D/E ~1%, ROE ~31%, profit margin ~34%, 5yr revenue growth CAGR ~87%, YoY revenue growth ~115%, Forward PEG 0.57, Forward P/E ~15.6 (per CRDO's 2026-10-31 report, Infrastructure 10). CRDO replaced HRMY as the Growth anchor on Dec 6, 2026 — HRMY fell below the $100M ADV floor and was removed from the screening universe, so it can no longer anchor a score the universe is screened against.
 
 ---
 
@@ -369,7 +422,15 @@ These display scores are for the report only — they do not feed into the overa
 
 The Inspire Impact Score (-100 to +100) is displayed on the report for reference. It does NOT factor into the overall score.
 
-**Source**: Always from `data/inspire_insight_scores.csv`. Never web searched. Never estimated.
+**Sources — exactly two, no others**: (1) `data/inspire_insight_scores.csv`, and (2) the official Inspire Insight site, `inspireinsight.com` (per-ticker page: `https://inspireinsight.com/{TICKER}/US`). Generic web-search results for Inspire scores remain off-limits, and a score is never estimated.
+
+**Site check (every screen)**: Look up the ticker on inspireinsight.com and record the result in `faith_alignment`:
+- `inspire_score_csv` — the CSV value
+- `inspire_score_site` — the value shown on the site, or `null` if not obtained
+- `inspire_site_checked_date` — the date of the check (YYYY-MM-DD), or `null`
+- `inspire_csv_only` — `true` when the site value could not be obtained (site unreachable, ticker not found, or a login wall), otherwise `false`
+
+**Precedence**: The site is the fresher source. When a site value is obtained, it becomes the headline `inspire_impact_score` — the value the label, the buy-floor flag, and the report display all use. If site and CSV differ, set `inspire_note` noting the discrepancy (e.g. `"Site score −67 (checked 2026-12-06) differs from CSV score −49; headline uses the site value."`); otherwise `inspire_note` is `null`. Attributions still come from the CSV unless the site page's listed categories clearly supersede them. When the site value cannot be obtained, fall back to the CSV value alone as the headline and flag the report CSV-only (`inspire_csv_only: true`).
 
 **Labels** (display only):
 - Score > 25: **ALIGNED**
@@ -377,6 +438,13 @@ The Inspire Impact Score (-100 to +100) is displayed on the report for reference
 - Score < -25: **MISALIGNED**
 
 Include `negative_attributions` and `positive_attributions` from the CSV in the report JSON.
+
+**Buy-floor flag**: Every report's `faith_alignment` also carries
+`inspire_below_buy_floor` — `true` when the headline Inspire Impact
+Score (site value when obtained, else CSV) is below **−49**, IOWN's
+buy floor. The flag is display-only (still 0% weight): it marks a name
+to investigate before buying, and the report page displays it next to
+the score as "Below buy floor (−49) — investigate before buying."
 
 ---
 
@@ -386,7 +454,7 @@ The following dimensions existed in previous versions of SCREENING.md but are **
 
 - Social Arbitrage (Camillo lens)
 - Moat Strength
-- Erosion Protection
+- Erosion Protection **as a standalone dimension** — erosion *inputs* (dilution, net-debt, and FCF-margin trends) now live inside Infrastructure as mechanical metrics (see 1C); there is no separate erosion score
 - Income Quality / Dividend Safety as a standalone dimension (dividend metrics now live inside Infrastructure)
 
 ---
@@ -418,10 +486,13 @@ Hypothetical metrics:
 - Consec Years Paid: 22 → target ≥10, floor 0 → score = (22-0)/(10-0) = 2.2 → capped at **1.0** (2× weight)
 - Consec Years Growth: 15 → target ≥10, floor 0 → score = (15-0)/(10-0) = 1.5 → capped at **1.0** (1× weight)
 - 5yr Div Growth CAGR: 8% → target ≥6%, floor 0% → score = (8-0)/(6-0) = 1.33 → capped at **1.0** (2× weight)
+- Dilution Trend: -1.2%/yr → target ≤0%, floor +3% → score = (3-(-1.2))/(3-0) = 1.4 → capped at **1.0**
+- Net-Debt Trend: -18% of revenue → target ≤0%, floor +50% → score = (50-(-18))/(50-0) = 1.36 → capped at **1.0**
+- FCF Margin Trend: +6pp → target ≥+5pp, floor -10pp → score = (6-(-10))/(5-(-10)) = 1.07 → capped at **1.0**
 
-Weighted sum: (1×1.0) + (1×1.0) + (1×1.0) + (1×1.0) + (1×1.0) + (1×1.0) + (1×1.0) + (2×1.0) + (1×1.0) + (2×1.0) = **12.0**
-Max weighted sum: 1+1+1+1+1+1+1+2+1+2 = **12**
-Infrastructure score: 12.0 / 12 × 10 = **10**
+Weighted sum: (1×1.0) + (1×1.0) + (1×1.0) + (1×1.0) + (1×1.0) + (1×1.0) + (1×1.0) + (2×1.0) + (1×1.0) + (2×1.0) + (1×1.0) + (1×1.0) + (1×1.0) = **15.0**
+Max weighted sum: 1+1+1+1+1+1+1+2+1+2+1+1+1 = **15**
+Infrastructure score: 15.0 / 15 × 10 = **10**
 
 ## Example: Infrastructure Calculation for a Weak Stock
 
@@ -433,10 +504,13 @@ Hypothetical metrics:
 - Forward P/E: 40 → score = (60-40)/(60-20) = 0.5 → **0.50**
 - Profit Margin: 5% → score = (5-0)/(20-0) = 0.25 → **0.25**
 - Forward PEG: 2.0 → score = (3-2)/(3-1) = 0.5 → **0.50** (2× weight)
+- Dilution Trend: +2.0%/yr → score = (3-2)/(3-0) = 0.333 → **0.33**
+- Net-Debt Trend: +30% of revenue → score = (50-30)/(50-0) = 0.4 → **0.40**
+- FCF Margin Trend: -4pp → score = (-4-(-10))/(5-(-10)) = 0.4 → **0.40**
 
-Weighted sum: (1×0.44) + (2×0.33) + (1×0.50) + (2×0.33) + (1×0.50) + (1×0.25) + (2×0.50) = **4.01**
-Max weighted sum: 1+2+1+2+1+1+2 = **10**
-Infrastructure score: 4.01 / 10 × 10 = **4** (rounded)
+Weighted sum: (1×0.44) + (2×0.33) + (1×0.50) + (2×0.33) + (1×0.50) + (1×0.25) + (2×0.50) + (1×0.33) + (1×0.40) + (1×0.40) = **5.14**
+Max weighted sum: 1+2+1+2+1+1+2+1+1+1 = **13**
+Infrastructure score: 5.14 / 13 × 10 = **4** (rounded)
 
 ---
 
@@ -450,6 +524,12 @@ The report JSON schema remains the same as defined in CLAUDE.md with these modif
 4. **`income_quality.dividend_safety`** — removed as a standalone scored dimension. Dividend metrics are captured inside `excellence_evaluation.infrastructure.metrics.dividend` and factor into the Infrastructure sub-score.
 5. **`faith_alignment`** — remains in the JSON for display purposes but carries 0% weight
 6. **`overall_score`** — calculated using the new 50/25/25 formula only
+7. **`expected_return`** (Dec 6, 2026) — new top-level object: `current_price`, `analyst_target_mean`, `analyst_count`, `target_upside_pct`, `dividend_yield_pct`, `expected_return_pct`, `buy_gate_pass`, `gate_status`. Drives the Great Fit gate (see Recommendation Thresholds).
+8. **`recommendation`** values are fit labels — `Great Fit` / `Good Fit` / `Potential Fit` / `Not a Fit` — and **`recommendation_note`** records the reason whenever the expected-return gate caps a score of 80+ at Good Fit (`null` otherwise).
+9. **`metrics.dividend`** — extended with `fcf_coverage` and `dividend_growth_10yr_cagr` alongside the existing yield / payout / years / 5yr CAGR fields.
+10. **`metrics.erosion`** — new object inside Infrastructure metrics: `share_count_change_pct_annual`, `net_debt_trend_pct_revenue`, `fcf_margin_trend_pp`, `net_debt_latest`.
+11. **`faith_alignment.inspire_below_buy_floor`** — boolean, true when the headline Inspire score is below −49.
+12. **`faith_alignment` Inspire provenance fields** — `inspire_score_csv`, `inspire_score_site`, `inspire_site_checked_date`, `inspire_csv_only`, `inspire_note` record the two-source lookup and which value headlines the report (see Faith Alignment).
 
 The `income_quality` key can be removed from the JSON schema entirely, OR retained as `null` for backwards compatibility with the HTML template. Recommend removing it and updating the template.
 
@@ -461,6 +541,6 @@ When re-screening existing stocks with this rubric:
 
 1. Infrastructure scores will change significantly — they are now calculated mechanically rather than assigned qualitatively
 2. Overall scores will shift because weights changed from 5×20% to 50/25/25
-3. Some stocks currently in HOLD territory may move to WATCH or BUY as the scoring becomes more differentiated
+3. Some stocks currently in Good Fit territory may move to Potential Fit or Great Fit as the scoring becomes more differentiated
 4. The score distribution should widen — expect more separation between strong and weak names
 5. Sleeve assignments for current holdings will now be forced from portfolios.json, fixing the category mismatches
