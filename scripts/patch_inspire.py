@@ -95,14 +95,18 @@ def calculate_overall(report: dict) -> int:
 
 
 def get_recommendation(score: int) -> str:
-    """Map overall score to recommendation."""
+    """Map overall score to recommendation (fit labels, Dec 2026).
+
+    Note: this legacy patch script does not apply the expected-return
+    gate — reports it touches are re-gated on their next full screen.
+    """
     if score >= 80:
-        return "BUY"
+        return "Great Fit"
     if score >= 60:
-        return "HOLD"
+        return "Good Fit"
     if score >= 40:
-        return "WATCH"
-    return "SELL"
+        return "Potential Fit"
+    return "Not a Fit"
 
 
 def patch_reports():
