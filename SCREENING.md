@@ -207,7 +207,8 @@ infrastructure_score = round(weighted_sum / max_weighted_sum * 10)
 
 #### Hard Rules
 
-- **LIQUIDITY FLOOR**: If `avg_daily_volume × stock_price < $1,000,000` → Infrastructure score = **0** regardless of all other metrics. The stock is too illiquid for IOWN to trade.
+- **LIQUIDITY FLOOR (ADV eligibility floor)**: If a stock's trailing 30-trading-day average daily dollar volume (ADV = the average of daily `Close × Volume` over the last 30 trading days) is below the ADV floor → Infrastructure score = **0** regardless of all other metrics. The stock is too illiquid for IOWN to build a full position. The floor is a formula, not a fixed number, so it floats with portfolio size: **ADV floor = (Dividend portfolio AUM × max single-stock weight) ÷ VWAP participation cap**. A maximum-size position must fit within the participation cap of a single day's dollar volume.
+  - **Current values (as of Dec 6, 2026)**: Dividend portfolio AUM ~$315M; max single-stock weight 10%; VWAP participation cap 15% → **current ADV floor = ($315M × 10%) ÷ 15% = $210M**. Recompute the floor whenever Dividend AUM or the weight/participation inputs change.
 - **Metric floor at 0**: No metric can contribute a negative score. Extremely bad metrics (D/E of 500%, ROE of -50%) simply score 0.0 on that component.
 
 #### Infrastructure Calibration Anchors
