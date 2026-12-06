@@ -113,6 +113,10 @@
         .rec-badge.hold { background: var(--rec-hold-bg); color: var(--rec-hold); }
         .rec-badge.sell { background: var(--rec-sell-bg); color: var(--rec-sell); }
         .rec-badge.watch { background: var(--rec-watch-bg); color: var(--rec-watch); }
+        .rec-badge.greatfit { background: var(--rec-buy-bg); color: var(--rec-buy); }
+        .rec-badge.goodfit { background: var(--rec-hold-bg); color: var(--rec-hold); }
+        .rec-badge.potentialfit { background: var(--rec-watch-bg); color: var(--rec-watch); }
+        .rec-badge.notafit { background: var(--rec-sell-bg); color: var(--rec-sell); }
 
         .header-row {
             margin-top: 10px;
@@ -468,11 +472,14 @@
             <span class="mindset-label">{{ a.infinite_game.mindset }}</span>
         </div>
         <div class="header-row">
-            <span class="rec-badge {{ a.recommendation|lower }}">{{ a.recommendation }}</span>
+            <span class="rec-badge {{ a.recommendation|lower|replace(' ', '') }}">{{ a.recommendation }}</span>
             <div class="overall-score">
                 <span class="num">{{ a.overall_score }}</span><span class="denom"> / 100</span>
             </div>
         </div>
+        {% if a.recommendation_note is defined and a.recommendation_note %}
+        <div class="profile-meta" style="margin-top: 8px;"><span>{{ a.recommendation_note }}</span></div>
+        {% endif %}
     </div>
 
     {% if a.profile %}
@@ -499,6 +506,17 @@
     {{ score_row("Infrastructure", ee.infrastructure.score, ee.infrastructure.label, ee.infrastructure.analysis) }}
     {% if ee.infrastructure.metrics and ee.infrastructure.metrics.adv_90d_usd %}
     <div class="profile-meta" style="margin-top: 6px;"><span>ADV (90d): ${{ "{:,.0f}".format(ee.infrastructure.metrics.adv_90d_usd) }}</span></div>
+    {% endif %}
+    {% if a.expected_return is defined and a.expected_return %}
+    {% if a.expected_return.expected_return_pct is not none %}
+    <div class="profile-meta" style="margin-top: 6px;"><span>Expected Return: {{ "%+.1f"|format(a.expected_return.expected_return_pct) }}%{% if a.expected_return.analyst_target_mean is not none %} (target ${{ "{:,.2f}".format(a.expected_return.analyst_target_mean) }} &middot; upside {{ "%+.1f"|format(a.expected_return.target_upside_pct) }}%{% if a.expected_return.dividend_yield_pct %} &middot; yield {{ "%.2f"|format(a.expected_return.dividend_yield_pct) }}%{% endif %}){% endif %} &middot; Great Fit gate: {{ a.expected_return.gate_status }}</span></div>
+    {% else %}
+    <div class="profile-meta" style="margin-top: 6px;"><span>Expected Return: n/a — no analyst target (Great Fit gate unverifiable)</span></div>
+    {% endif %}
+    {% endif %}
+    {% if ee.infrastructure.metrics and ee.infrastructure.metrics.dividend %}
+    {% set dv = ee.infrastructure.metrics.dividend %}
+    <div class="profile-meta" style="margin-top: 6px;"><span>Dividend:{% if dv.yield is not none %} yield {{ "%.2f"|format(dv.yield) }}%{% endif %}{% if dv.payout_ratio is defined and dv.payout_ratio is not none %} &middot; payout {{ "%.0f"|format(dv.payout_ratio) }}%{% endif %}{% if dv.fcf_coverage is defined and dv.fcf_coverage is not none %} &middot; FCF coverage {{ "%.1f"|format(dv.fcf_coverage) }}&times;{% endif %}{% if dv.dividend_growth_5yr_cagr is defined and dv.dividend_growth_5yr_cagr is not none %} &middot; 5yr CAGR {{ "%+.1f"|format(dv.dividend_growth_5yr_cagr) }}%{% endif %}{% if dv.dividend_growth_10yr_cagr is defined and dv.dividend_growth_10yr_cagr is not none %} &middot; 10yr CAGR {{ "%+.1f"|format(dv.dividend_growth_10yr_cagr) }}%{% endif %}{% if dv.consecutive_years_growth is defined and dv.consecutive_years_growth is not none %} &middot; {{ dv.consecutive_years_growth }} yrs growth{% endif %}</span></div>
     {% endif %}
 
     <div class="report-footer">{{ disclosure }}</div>
@@ -584,6 +602,15 @@
             {% endfor %}
         </div>
         {% endif %}
+        {% endif %}
+        {% if a.faith_alignment.inspire_below_buy_floor is defined and a.faith_alignment.inspire_below_buy_floor %}
+        <div class="inspire-source" style="color: var(--bar-red); font-weight: 700;">Below buy floor (&minus;49) — investigate before buying.</div>
+        {% endif %}
+        {% if a.faith_alignment.inspire_note is defined and a.faith_alignment.inspire_note %}
+        <div class="inspire-source">{{ a.faith_alignment.inspire_note }}</div>
+        {% endif %}
+        {% if a.faith_alignment.inspire_csv_only is defined and a.faith_alignment.inspire_csv_only %}
+        <div class="inspire-source">Inspire score from CSV only — site check unavailable at screening time.</div>
         {% endif %}
         {% if a.faith_alignment.source is defined and a.faith_alignment.source %}
         <div class="inspire-source">Source: {{ a.faith_alignment.source }}</div>
