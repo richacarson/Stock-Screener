@@ -38,7 +38,7 @@ Three dimensions. See **SCREENING.md** for the complete scoring rubric with evid
 - **Innovation** (/10): Scored via 5-item evidence checklist (track record, AI deployment, market share, pipeline, R&D intensity)
 - **Inspiration** (/10): Mission quality floor (0-4) + evidence adds (community impact, retention, insider buying)
 - **Infrastructure** (/10): Calculated mechanically from financial metrics (D/E, ROE, revenue growth, Forward P/E, profit margin, plus dividend or PEG metrics by sleeve)
-  - **HARD RULE — Liquidity Floor**: If trailing 30-trading-day average daily dollar volume (ADV) < **$100M**, Infrastructure score = **0**. Floor derivation: (Dividend AUM ~$315M × typical 4% position weight) ÷ 15% VWAP participation cap = $84M implied minimum, set at a hard $100M for safety (as of Dec 6, 2026). See SCREENING.md.
+  - **HARD RULE — Liquidity Floor**: If trailing 90-trading-day average daily dollar volume (ADV) < **$100M**, Infrastructure score = **0**. Floor derivation: (Dividend AUM ~$315M × typical 4% position weight) ÷ 15% VWAP participation cap = $84M implied minimum, set at a hard $100M for safety (as of Dec 6, 2026). See SCREENING.md.
 
 ### AI Resilience (25%)
 - **AI Resilience** (/10): AI Risk Protection (0-9) + AI Opportunity tiebreaker (0-1)
@@ -88,6 +88,8 @@ Each `reports/{TICKER}.json` follows this structure:
         "eps_growth_yoy": -4.0, "eps_growth_5yr_cagr": 2.1,
         "revenue_growth_yoy": -1.2, "revenue_growth_5yr_cagr": 3.4,
         "avg_daily_volume": 4200000,
+        "adv_90d_shares": 4200000,
+        "adv_90d_usd": 231840000,
         "dividend": {
           "yield": 5.47, "payout_ratio": 52.0,
           "consecutive_years_paid": 127, "consecutive_years_growth": 5,
@@ -129,6 +131,8 @@ Each `reports/{TICKER}.json` follows this structure:
   ]
 }
 ```
+
+**ADV fields**: `adv_90d_shares` and `adv_90d_usd` in the Infrastructure `metrics` record the trailing 90-trading-day average daily share volume and dollar volume at screening time, computed from the fetcher's price/volume history (`data/fetcher.py` returns both). `adv_90d_usd` is the figure tested against the $100M liquidity floor. Every report must carry both fields.
 
 **Removed fields**: `risk_moat_erosion`, `social_arbitrage`, `income_quality` — these dimensions no longer exist. `ai_resilience` is now a top-level field.
 
