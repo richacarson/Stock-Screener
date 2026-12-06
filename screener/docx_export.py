@@ -63,14 +63,19 @@ def _run(paragraph, text: str, size: Pt, bold: bool = False, color=C_DARK):
 
 
 def _rec_color(rec: str) -> RGBColor:
-    return {"BUY": C_GREEN, "HOLD": C_GOLD, "SELL": C_RED}.get(
-        rec.upper(), C_BLUE
-    )
+    # Fit labels (Dec 2026) plus legacy BUY/HOLD/WATCH/SELL keys so
+    # reports screened before the rename still render with colors.
+    return {
+        "GREAT FIT": C_GREEN, "GOOD FIT": C_GOLD, "NOT A FIT": C_RED,
+        "BUY": C_GREEN, "HOLD": C_GOLD, "SELL": C_RED,
+    }.get(rec.upper(), C_BLUE)
 
 
 def _rec_bg(rec: str) -> str:
     """Return hex background color for recommendation badge."""
     return {
+        "GREAT FIT": "E8F5E9", "GOOD FIT": "FFF8E1",
+        "POTENTIAL FIT": "E3F2FD", "NOT A FIT": "FFEBEE",
         "BUY": "E8F5E9", "HOLD": "FFF8E1", "SELL": "FFEBEE", "WATCH": "E3F2FD"
     }.get(rec.upper(), "F5F5F5")
 
