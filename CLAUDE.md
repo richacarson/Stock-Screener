@@ -37,7 +37,7 @@ Three dimensions. See **SCREENING.md** for the complete scoring rubric with evid
 ### Excellence Evaluation — Think Like an Owner (50%)
 - **Innovation** (/10): Scored via 5-item evidence checklist (track record, AI deployment, market share, pipeline, R&D intensity)
 - **Inspiration** (/10): Mission quality floor (0-4) + evidence adds (community impact, retention, insider buying)
-- **Infrastructure** (/10): Calculated mechanically from financial metrics (D/E, ROE, revenue growth, Forward P/E, profit margin, plus dividend or PEG metrics by sleeve)
+- **Infrastructure** (/10): Calculated mechanically from financial metrics (D/E, ROE, revenue growth, Forward P/E, profit margin, plus dividend or PEG metrics by sleeve, plus three erosion trend inputs — share-count dilution, net-debt trend, FCF-margin trend — for all stocks; see SCREENING.md 1C)
   - **HARD RULE — Liquidity Floor**: If trailing 90-trading-day average daily dollar volume (ADV) < **$100M**, Infrastructure score = **0**. Floor derivation: (Dividend AUM ~$315M × typical 4% position weight) ÷ 15% VWAP participation cap = $84M implied minimum, set at a hard $100M for safety (as of Dec 6, 2026). See SCREENING.md.
 
 ### AI Resilience (25%)
@@ -48,9 +48,10 @@ Three dimensions. See **SCREENING.md** for the complete scoring rubric with evid
 - **Mindset Label**: INFINITE (8-10) / MIXED (5-7) / FINITE (1-4)
 
 ### Faith Alignment — Display Only (0% weight)
-- **Inspire Impact Score**: -100 to +100 (from `data/inspire_insight_scores.csv`, never web searched)
+- **Inspire Impact Score**: -100 to +100. Two sources only: `data/inspire_insight_scores.csv` and the official Inspire Insight site (`inspireinsight.com/{TICKER}/US`), checked at screening time. The site value is fresher and headlines the report when obtained; the CSV is the fallback (flagged `inspire_csv_only`). Generic web-search results for Inspire scores are off-limits; never estimate a score.
 - Label: ALIGNED (>25), MIXED (-25 to 25), MISALIGNED (<-25)
 - Displayed on report but does NOT factor into overall score
+- `inspire_below_buy_floor`: true when the score is below **−49** (IOWN's buy floor) — displayed as a flag on the report; still 0% weight
 
 ### Overall Score Formula
 ```
@@ -58,7 +59,9 @@ overall_score = avg(innovation, inspiration, infrastructure) / 10 * 50
               + ai_resilience / 10 * 25
               + infinite_game_overall / 10 * 25
 ```
-Recommendation: BUY 80+, HOLD 60-79, WATCH 40-59, SELL <40
+Recommendation (fit labels): **Great Fit** 80+, **Good Fit** 60-79, **Potential Fit** 40-59, **Not a Fit** <40
+
+**Expected-Return Gate**: A score of 80+ earns **Great Fit** only when the report's `expected_return.expected_return_pct` (analyst target upside + dividend yield) is ≥ 15% — IOWN's ~double-in-5-years bar. Below 15%, or when no analyst target exists (gate UNVERIFIABLE), the recommendation is capped at **Good Fit** and `recommendation_note` records the gate as the reason. See SCREENING.md.
 
 Plus: Investment Thesis, Key Catalysts, Key Risks.
 
@@ -71,9 +74,20 @@ Each `reports/{TICKER}.json` follows this structure:
   "ticker": "GIS",
   "name": "General Mills, Inc.",
   "sleeve": "Dividend",
-  "recommendation": "HOLD",
+  "recommendation": "Good Fit",
+  "recommendation_note": null,
   "screen_date": "2026-03-09",
   "overall_score": 62,
+  "expected_return": {
+    "current_price": 55.20,
+    "analyst_target_mean": 61.40,
+    "analyst_count": 18,
+    "target_upside_pct": 11.23,
+    "dividend_yield_pct": 5.47,
+    "expected_return_pct": 16.70,
+    "buy_gate_pass": true,
+    "gate_status": "PASS"
+  },
   "profile": { "sector": "...", "industry": "...", "exchange": "NYSE", "country": "...", "website": "...", "employees": 33000, "description": "..." },
   "excellence_evaluation": {
     "innovation": { "score": 7, "label": "STRONG", "analysis": "..." },
@@ -91,9 +105,15 @@ Each `reports/{TICKER}.json` follows this structure:
         "adv_90d_shares": 4200000,
         "adv_90d_usd": 231840000,
         "dividend": {
-          "yield": 5.47, "payout_ratio": 52.0,
+          "yield": 5.47, "payout_ratio": 52.0, "fcf_coverage": 1.9,
           "consecutive_years_paid": 127, "consecutive_years_growth": 5,
-          "dividend_growth_5yr_cagr": 3.8
+          "dividend_growth_5yr_cagr": 3.8, "dividend_growth_10yr_cagr": 4.6
+        },
+        "erosion": {
+          "share_count_change_pct_annual": -0.8,
+          "net_debt_trend_pct_revenue": 4.2,
+          "fcf_margin_trend_pp": -1.5,
+          "net_debt_latest": 13500000000
         }
       }
     }
@@ -109,7 +129,7 @@ Each `reports/{TICKER}.json` follows this structure:
     "existential_flexibility": { "score": 7, "analysis": "..." },
     "courage_to_lead": { "score": 5, "analysis": "..." }
   },
-  "faith_alignment": { "inspire_impact_score": -49, "label": "MIXED", "negative_attributions": ["..."], "positive_attributions": ["..."], "source": "Inspire Insight" },
+  "faith_alignment": { "inspire_impact_score": -49, "label": "MIXED", "inspire_below_buy_floor": false, "inspire_score_csv": -49, "inspire_score_site": -45, "inspire_site_checked_date": "2026-12-06", "inspire_csv_only": false, "inspire_note": "Site score -45 (checked 2026-12-06) differs from CSV score -49; headline uses the site value.", "negative_attributions": ["..."], "positive_attributions": ["..."], "source": "Inspire Insight" },
   "investment_thesis": "...",
   "thesis_continued": "...",
   "key_catalysts": ["...", "...", "..."],
@@ -133,6 +153,16 @@ Each `reports/{TICKER}.json` follows this structure:
 ```
 
 **ADV fields**: `adv_90d_shares` and `adv_90d_usd` in the Infrastructure `metrics` record the trailing 90-trading-day average daily share volume and dollar volume at screening time, computed from the fetcher's price/volume history (`data/fetcher.py` returns both). `adv_90d_usd` is the figure tested against the $100M liquidity floor. Every report must carry both fields.
+
+**Expected-return fields**: The top-level `expected_return` object is copied from the fetcher's output (`analyst_target_mean`, `analyst_count`, `target_upside_pct`, `dividend_yield_pct`, `expected_return_pct`, `buy_gate_pass`, `gate_status`) plus `current_price` from the fetcher's `price`. `buy_gate_pass` is true only when a mean analyst target exists and `expected_return_pct` ≥ 15. Apply the gate when assigning `recommendation` (see the gate note under the score formula above) and set `recommendation_note` when it caps an 80+ score at Good Fit.
+
+**Dividend fields**: For payers, `metrics.dividend` is the fetcher's `dividend_detail` (yield, payout_ratio, fcf_coverage, consecutive_years_paid, consecutive_years_growth, dividend_growth_5yr_cagr, dividend_growth_10yr_cagr). Non-payers: `dividend: null`. Sleeve classification uses the dividend-growth record (5+ years of payments with positive 5yr CAGR) — there is no minimum-yield test.
+
+**Erosion fields**: `metrics.erosion` is copied from the fetcher's `erosion` output and feeds the Infrastructure calculation (SCREENING.md 1C). Any input may be `null` when statements are unavailable; nulls are excluded from the weighted Infrastructure sum like any other missing metric.
+
+**Inspire buy-floor flag**: `faith_alignment.inspire_below_buy_floor` is `true` when `inspire_impact_score` < −49, otherwise `false` (including when the score is null).
+
+**Inspire provenance fields**: `inspire_impact_score` is the headline value — the inspireinsight.com site value when the screening-time check obtained one, otherwise the CSV value. `inspire_score_csv` and `inspire_score_site` preserve both readings, `inspire_site_checked_date` dates the site check, `inspire_csv_only` flags reports where the site could not be read, and `inspire_note` records any site-vs-CSV discrepancy (`null` when they agree or the site was not read).
 
 **Removed fields**: `risk_moat_erosion`, `social_arbitrage`, `income_quality` — these dimensions no longer exist. `ai_resilience` is now a top-level field.
 
