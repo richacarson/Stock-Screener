@@ -117,7 +117,7 @@ You are generating IOWN Return on Intention stock analysis reports. Generate a `
 #### YOUR STOCKS (Batch N)
 {List each ticker, e.g.: BAC, BBD, AMD, CSCO, PFE}
 
-#### INSPIRE SCORES (from CSV — do NOT web search for these)
+#### INSPIRE SCORES (CSV values — plus the official-site check in workflow step 4; no other web source)
 {For each ticker, paste the inspire score and attributions from Step 1 output, e.g.:
 - BAC: score=-67, neg=[Abortion Activism | LGBT Activism], pos=[Air Quality | Business Resilience | Customer Privacy | ...]
 - BBD: score=-49, neg=[LGBT Activism], pos=[Business Resilience | ...]
@@ -128,12 +128,12 @@ You are generating IOWN Return on Intention stock analysis reports. Generate a `
    ```
    python3 -c "from data.fetcher import fetch_stock_data; import json; d=fetch_stock_data(['TICKER']); print(json.dumps(d,indent=2))"
    ```
-2. Do **3 web searches** (NOT 4 — inspire comes from CSV above):
+2. Do **3 web searches** (NOT 4 — inspire comes from the CSV above plus the official-site check in step 4, not from search results):
    - `"{Company Name}" earnings revenue growth 2026` — financials, quarterly results, guidance, margins, FCF
    - `"{Company Name}" CEO leadership culture Glassdoor AI innovation AI disruption risk` — culture, employee sentiment, AI adoption, AI threat/enabler assessment
    - `"{Company Name}" ESG controversy environmental social governance` — ESG issues, community impact (NOT inspire score)
 3. Score all three dimensions (Excellence, AI Resilience, Infinite Game) using research evidence
-4. Use the inspire score and attributions provided above for `faith_alignment` (do NOT guess or web search)
+4. Build `faith_alignment` from the CSV score and attributions provided above, THEN check the official Inspire Insight site: open `https://inspireinsight.com/{TICKER}/US` and read the Inspire Impact Score shown there. Record `inspire_score_csv` (CSV value), `inspire_score_site` (site value or null), `inspire_site_checked_date` (today or null), and `inspire_csv_only` (true if the site could not be read). If a site value was obtained it becomes the headline `inspire_impact_score` (label and the −49 buy-floor flag test the headline); if site and CSV differ, set `inspire_note` describing the discrepancy, else `inspire_note: null`. If the site is unreachable or shows no score, headline the CSV value and set `inspire_csv_only: true`. Never guess a site value, and never use generic web-search results for Inspire data — the CSV and inspireinsight.com are the only two sources.
 5. For defense, aerospace, industrials, capital goods, semi equipment, and connector companies: include a `backlog` object with total_backlog, funded_backlog, ttm_book_to_bill, backlog_trend, and signal (green/yellow/red). See CLAUDE.md for thresholds. Set to `null` for companies where backlog is not applicable.
 6. Write `reports/{TICKER}.json` — match the exact JSON structure of existing reports in `reports/`. Read any existing report (e.g., `reports/AAPL.json`) for the schema.
 
@@ -145,16 +145,20 @@ You are generating IOWN Return on Intention stock analysis reports. Generate a `
 ```
 overall = avg(innovation, inspiration, infrastructure) / 10 * 50 + ai_resilience / 10 * 25 + infinite_game_overall / 10 * 25
 ```
-Faith Alignment: 0% weight (display only). Recommendation: BUY 80+, HOLD 60-79, WATCH 40-59, SELL <40.
+Faith Alignment: 0% weight (display only). Recommendation (fit labels): Great Fit 80+, Good Fit 60-79, Potential Fit 40-59, Not a Fit <40 — **subject to the expected-return gate below**.
 
-**Sleeve:** Current IOWN holdings forced from `data/portfolios.json`. Others: Dividend (5+ yr history AND yield > 2%), Growth (everything else including revenue growth > 15% YoY).
+**Sleeve:** Current IOWN holdings forced from `data/portfolios.json`. Others: Dividend (pays a dividend AND has a dividend-growth record — 5+ consecutive years of payments with positive 5yr dividend CAGR; **no minimum yield**), Growth (everything else including revenue growth > 15% YoY).
 
 **HARD RULES:**
 - **LIQUIDITY FLOOR**: If trailing 90-trading-day average daily dollar volume (ADV) < **$100M** → Infrastructure score = **0**. Floor derivation: (Dividend AUM ~$315M × typical 4% position weight) ÷ 15% VWAP participation cap = $84M implied minimum, set at a hard $100M for safety (as of Dec 6, 2026). See SCREENING.md.
 - **ADV fields on every report**: Include `adv_90d_shares` and `adv_90d_usd` in the Infrastructure `metrics` of every report — the trailing 90-trading-day average daily share volume and dollar volume from the fetcher output (step 1). `adv_90d_usd` is the figure tested against the liquidity floor. Use `null` only if the fetcher returned no history.
 - **Infrastructure is calculated mechanically** from financial metrics — see SCREENING.md for the full algorithm
+- **EXPECTED-RETURN GATE (Great Fit gate)**: Every report carries a top-level `expected_return` object copied from the fetcher output (`current_price` = fetcher `price`; `analyst_target_mean`, `analyst_count`, `target_upside_pct`, `dividend_yield_pct`, `expected_return_pct`, `buy_gate_pass`, `gate_status`). A score of 80+ is **Great Fit** only when `buy_gate_pass` is true (target exists AND expected return ≥ 15%). If the gate fails or is UNVERIFIABLE (no analyst target), cap the recommendation at **Good Fit** and set `recommendation_note` explaining the gate blocked a Great Fit (include the expected return % or "no analyst target" and the score). `recommendation_note` is `null` when the gate did not bind.
+- **DIVIDEND BLOCK**: For payers, `excellence_evaluation.infrastructure.metrics.dividend` = the fetcher's `dividend_detail` object (yield, payout_ratio, fcf_coverage, consecutive_years_paid, consecutive_years_growth, dividend_growth_5yr_cagr, dividend_growth_10yr_cagr). Non-payers: `dividend: null`.
+- **EROSION METRICS**: Copy the fetcher's `erosion` object into `excellence_evaluation.infrastructure.metrics.erosion` and include its three trend inputs in the mechanical Infrastructure calculation (SCREENING.md 1C — dilution trend, net-debt trend, FCF-margin trend; 1× weight each; nulls excluded).
 - **Faith alignment labels**: ALIGNED (>25), MIXED (-25 to 25), MISALIGNED (<-25)
-- **Inspire data**: MUST come from the CSV data provided above. Do NOT web search for inspire scores.
+- **INSPIRE BUY-FLOOR FLAG**: Set `faith_alignment.inspire_below_buy_floor` to true when the Inspire score is below −49, otherwise false.
+- **Inspire data**: ONLY from the CSV data provided above and the official site check at inspireinsight.com (workflow step 4). Generic web-search results for Inspire scores are off-limits; never estimate a score.
 - **screen_date**: Use today's date in YYYY-MM-DD format.
 - **Source references**: Include `[1]`, `[2]`, etc. in analysis text to cite sources. `sources` array is 1-indexed.
 
@@ -356,7 +360,7 @@ print(f'Full refresh cycle: ~{len(queue) // 100 + 1} days (2 runs/day x 50 each)
 
 - **NEVER launch agents in parallel** — sequential only (one at a time) to avoid rate limits
 - **Batch size MUST be 5** — larger batches (10-20) cause agents to hit context limits from web searches and fail
-- **NEVER web search for Inspire scores** — always use the CSV data
+- **Inspire scores come from exactly two sources** — the CSV and the official inspireinsight.com per-ticker page. Never use generic web-search results for Inspire data
 - **Always use today's date** for `screen_date`
 - If a batch agent fails or times out, note which stocks were missed and include them in the next batch
 - The queue is sorted by avg daily volume descending — always process in queue order (most liquid first)
