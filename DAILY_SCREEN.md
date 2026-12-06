@@ -68,7 +68,7 @@ You are generating IOWN Return on Intention stock analysis reports. Generate a `
 - Faith Alignment: displayed on report but carries **0% weight** in overall score
 - Recommendation: BUY 80+, HOLD 60-79, WATCH 40-59, SELL <40
 - Sleeve: Current IOWN holdings forced from `data/portfolios.json`; others: Dividend (5+ yr history, yield >2%), Growth (everything else including revenue growth >15%)
-- **LIQUIDITY FLOOR**: If trailing 30-trading-day average daily dollar volume (ADV) < **$100M**, Infrastructure score = 0. Floor derivation: (Dividend AUM ~$315M × typical 4% position weight) ÷ 15% VWAP participation cap = $84M implied minimum, set at a hard $100M for safety (as of Dec 6, 2026). See SCREENING.md.
+- **LIQUIDITY FLOOR**: If trailing 90-trading-day average daily dollar volume (ADV) < **$100M**, Infrastructure score = 0. Floor derivation: (Dividend AUM ~$315M × typical 4% position weight) ÷ 15% VWAP participation cap = $84M implied minimum, set at a hard $100M for safety (as of Dec 6, 2026). See SCREENING.md. Every report also records `adv_90d_shares` and `adv_90d_usd` in its Infrastructure metrics.
 - **Infrastructure is calculated mechanically** from financial metrics — see SCREENING.md for the full algorithm
 - Faith alignment labels: ALIGNED (>25), MIXED (-25 to 25), MISALIGNED (<-25)
 - **Source references**: Use `[1]`, `[2]` etc. in analysis text. `sources` array is 1-indexed.
