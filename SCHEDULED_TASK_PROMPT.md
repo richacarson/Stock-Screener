@@ -150,7 +150,8 @@ Faith Alignment: 0% weight (display only). Recommendation: BUY 80+, HOLD 60-79, 
 **Sleeve:** Current IOWN holdings forced from `data/portfolios.json`. Others: Dividend (5+ yr history AND yield > 2%), Growth (everything else including revenue growth > 15% YoY).
 
 **HARD RULES:**
-- **LIQUIDITY FLOOR**: If trailing 30-trading-day average daily dollar volume (ADV) < **$100M** → Infrastructure score = **0**. Floor derivation: (Dividend AUM ~$315M × typical 4% position weight) ÷ 15% VWAP participation cap = $84M implied minimum, set at a hard $100M for safety (as of Dec 6, 2026). See SCREENING.md.
+- **LIQUIDITY FLOOR**: If trailing 90-trading-day average daily dollar volume (ADV) < **$100M** → Infrastructure score = **0**. Floor derivation: (Dividend AUM ~$315M × typical 4% position weight) ÷ 15% VWAP participation cap = $84M implied minimum, set at a hard $100M for safety (as of Dec 6, 2026). See SCREENING.md.
+- **ADV fields on every report**: Include `adv_90d_shares` and `adv_90d_usd` in the Infrastructure `metrics` of every report — the trailing 90-trading-day average daily share volume and dollar volume from the fetcher output (step 1). `adv_90d_usd` is the figure tested against the liquidity floor. Use `null` only if the fetcher returned no history.
 - **Infrastructure is calculated mechanically** from financial metrics — see SCREENING.md for the full algorithm
 - **Faith alignment labels**: ALIGNED (>25), MIXED (-25 to 25), MISALIGNED (<-25)
 - **Inspire data**: MUST come from the CSV data provided above. Do NOT web search for inspire scores.
