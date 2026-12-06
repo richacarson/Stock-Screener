@@ -68,7 +68,7 @@ You are generating IOWN Return on Intention stock analysis reports. Generate a `
 - Faith Alignment: displayed on report but carries **0% weight** in overall score
 - Recommendation: BUY 80+, HOLD 60-79, WATCH 40-59, SELL <40
 - Sleeve: Current IOWN holdings forced from `data/portfolios.json`; others: Dividend (5+ yr history, yield >2%), Growth (everything else including revenue growth >15%)
-- **LIQUIDITY FLOOR**: If avg_daily_volume × stock_price < $1,000,000, Infrastructure score = 0
+- **LIQUIDITY FLOOR**: If trailing 30-trading-day average daily dollar volume (ADV) < ADV floor, Infrastructure score = 0. ADV floor = (Dividend portfolio AUM × max single-stock weight) ÷ VWAP participation cap; **current floor $210M** (~$315M × 10% ÷ 15%, as of Dec 6, 2026). See SCREENING.md.
 - **Infrastructure is calculated mechanically** from financial metrics — see SCREENING.md for the full algorithm
 - Faith alignment labels: ALIGNED (>25), MIXED (-25 to 25), MISALIGNED (<-25)
 - **Source references**: Use `[1]`, `[2]` etc. in analysis text. `sources` array is 1-indexed.
@@ -108,6 +108,14 @@ If `scripts/deploy.py` fails (e.g., in a sandboxed environment), use the Git Dat
 
 ## Queue Management
 
-The queue at `data/screening_queue.csv` has columns `symbol` and `avg_daily_volume`, sorted by volume descending. To find the next unscreened batch, check which symbols in the queue don't have a file in `reports/`. Process them in order (highest volume first).
+The queue at `data/screening_queue.csv` has columns `symbol` and `avg_daily_volume`, sorted by volume descending. Use `scripts/select_batch.py` to pick the next batch — it handles both modes:
 
-Once all 2,202 stocks are screened, switch to REFRESH mode — re-screen the oldest reports (by `screen_date`) to keep data current.
+```bash
+python3 scripts/select_batch.py --count 50          # human-readable
+python3 scripts/select_batch.py --count 50 --json   # {"mode": ..., "tickers": [...]}
+```
+
+- **NEW** — symbols in the queue without a file in `reports/`, in volume order (most liquid first).
+- **REFRESH** — once all queued stocks are screened, the **full report set** ranked by oldest `screen_date` first.
+
+> REFRESH ranks **every** report, not just queue members. Seed/portfolio tickers that were screened before the queue was built (NVDA, TSM, AMD, QCOM, …) are never in `screening_queue.csv`; ranking only queue members would leave them stuck on stale dates forever. Ranking the full set keeps the entire universe cycling.
